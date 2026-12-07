@@ -161,15 +161,8 @@ async function initMailer() {
         });
         console.info('[DocAvail] ✅  SMTP transporter configured.');
     } else {
-        // Fallback to Ethereal test account (no real credentials needed)
-        const testAccount = await nodemailer.createTestAccount();
-        mailTransporter = nodemailer.createTransport({
-            host: testAccount.smtp.host,
-            port: testAccount.smtp.port,
-            secure: testAccount.smtp.secure,
-            auth: { user: testAccount.user, pass: testAccount.pass },
-        });
-        console.info('[DocAvail] Using Ethereal test email account – preview URLs will be logged to console.');
+        // Keep local development usable without silently sending mail through a test account.
+        console.info('[DocAvail] SMTP is not configured. Email links will be returned in development responses and logged here.');
     }
 }
 
@@ -626,12 +619,28 @@ app.post('/api/patients/resend-verification', loginLimiter, async (req, res) => 
 // ==============================
 
 app.post('/api/patients/forgot-password', loginLimiter, async (req, res) => {
-    // In production we do not send automated reset emails.
-    // Instead instruct the user to contact the administrator.
-    return res.json({
-        success: true,
-        message: 'Please contact admin at docavail4@gmail.com to reset your password.'
-    });
+    try {
+        const email = normalizeEmail(req.body.email);
+        const generic = { success: true, message: 'If an account exists for that email, password reset instructions have been sent.' };
+        if (!isValidEmail(email)) return res.json(generic);
+
+        const patient = await Patient.findOne({ email });
+        if (!patient) return res.json(generic);
+
+        const token = makeVerificationToken();
+        patient.resetPasswordTokenHash = hashVerificationToken(token);
+        patient.resetPasswordExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
+        await patient.save();
+
+        const emailResult = await sendPasswordResetEmail(patient, token, req);
+        if (process.env.NODE_ENV !== 'production') {
+            generic.resetUrl = emailResult.resetUrl;
+            generic.resetToken = token;
+        }
+        return res.json(generic);
+    } catch (error) {
+        return res.status(500).json({ error: 'Unable to start password reset' });
+    }
 });
 
 app.post('/api/patients/reset-password', loginLimiter, async (req, res) => {
@@ -651,9 +660,8 @@ app.post('/api/patients/reset-password', loginLimiter, async (req, res) => {
             resetPasswordTokenHash: tokenHash,
             resetPasswordExpiresAt: { $gt: new Date() }
         };
-        if (email && isValidEmail(email)) {
-            query.email = normalizeEmail(email);
-        }
+        if (email) query.email = normalizeEmail(email);
+        if (email && !isValidEmail(email)) return res.status(400).json({ error: 'Invalid email address' });
 
         const patient = await Patient.findOne(query);
         if (!patient) {
@@ -707,69 +715,6 @@ app.post('/api/patients/change-password', requirePatientAuth, async (req, res) =
     }
 });
 
-
-// Helper to send password reset email
-async function sendPasswordResetEmail(patient, token, req) {
-    const resetUrl = `${APP_BASE_URL}/reset-password?token=${encodeURIComponent(token)}&email=${encodeURIComponent(patient.email)}`;
-    const from = EMAIL_FROM;
-    const to = patient.email;
-    const subject = 'Reset your DocAvail password';
-    const text = [
-        `Hi ${patient.name},`,
-        '',
-        'You requested a password reset for your DocAvail account.',
-        `Click the link below to set a new password (valid for 1 hour):`,
-        resetUrl,
-        '',
-        'If you did not request this, you can ignore this email.'
-    ].join('\n');
-
-    if (mailTransporter) {
-        await mailTransporter.sendMail({
-            from,
-            to,
-            subject,
-            text,
-            html: `<p>Hi ${escapeHtml(patient.name)},</p>` +
-                `<p>You requested a password reset for your DocAvail account.</p>` +
-                `<p>Click the link below to set a new password (valid for 1 hour):</p>` +
-                `<a href="${resetUrl}">${resetUrl}</a>` +
-                `<p>If you did not request this, you can ignore this email.</p>`
-        });
-        return { sent: true, resetUrl };
-    }
-    console.log(`[DocAvail] Password reset link for ${patient.email}: ${resetUrl}`);
-    return { sent: false, resetUrl };
-}
-
-
-
-// Perform password reset using token
-app.post('/api/patients/reset-password', async (req, res) => {
-    try {
-        const { token, email, newPassword } = req.body;
-        const normalizedEmail = normalizeEmail(email);
-        if (!isValidEmail(normalizedEmail) || typeof newPassword !== 'string' || newPassword.length < 8) {
-            return res.status(400).json({ error: 'Invalid request data' });
-        }
-        const tokenHash = hashVerificationToken(token);
-        const patient = await Patient.findOne({
-            email: normalizedEmail,
-            resetPasswordTokenHash: tokenHash,
-            resetPasswordExpiresAt: { $gt: new Date() }
-        });
-        if (!patient) {
-            return res.status(400).json({ error: 'Invalid or expired token' });
-        }
-        patient.password = await bcrypt.hash(newPassword, 10);
-        patient.resetPasswordTokenHash = null;
-        patient.resetPasswordExpiresAt = null;
-        await patient.save();
-        res.json({ success: true, message: 'Password has been reset. You can now log in.' });
-    } catch (error) {
-        res.status(500).json({ error: error.message });
-    }
-});
 
 // ==============================
 // HOSPITAL ROUTES

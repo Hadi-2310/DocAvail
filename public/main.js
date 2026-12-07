@@ -379,14 +379,19 @@ async function handleEditProfileSubmit(event) {
 
 // FORGOT PASSWORD FUNCTIONS
 function openForgotPasswordModal(e) {
-    // Deprecated: Forgot password functionality removed.
     if (e) e.preventDefault();
-    showToast('Contact admin docavail4@gmail.com', 'info');
+    const emailInput = document.getElementById('forgot-email');
+    const loginEmail = document.getElementById('login-email');
+    if (emailInput && loginEmail && isValidEmail(loginEmail.value)) {
+        emailInput.value = loginEmail.value.trim();
+    }
+    switchForgotTab('request');
+    const modal = document.getElementById('forgot-password-modal');
+    if (modal) modal.style.display = 'flex';
 }
 
 function showForgotPasswordMessage(e) {
-    if (e) e.preventDefault();
-    showToast('Contact admin docavail4@gmail.com', 'info');
+    openForgotPasswordModal(e);
 }
 
 function closeForgotPasswordModal() {
@@ -456,9 +461,12 @@ async function handleForgotPasswordSubmit(event) {
         }
 
         let msg = data.message || 'Password reset instructions sent to your email address.';
+        if (data.resetUrl) {
+            msg += `<br><a href="${data.resetUrl}" style="display:inline-block;margin-top:8px;color:#2563eb;font-weight:700;">Open reset page</a>`;
+        }
         if (data.resetToken) {
             document.getElementById('reset-token-input').value = data.resetToken;
-            msg += `<br><span style="display:inline-block;margin-top:6px;"><strong>Dev Token:</strong> <code style="background:#e2e8f0;padding:2px 6px;border-radius:4px;">${data.resetToken}</code></span>`;
+            msg += `<br><span style="display:inline-block;margin-top:6px;"><strong>Development token:</strong> <code style="background:#e2e8f0;padding:2px 6px;border-radius:4px;">${data.resetToken}</code></span>`;
         }
         okEl.innerHTML = msg;
         okEl.style.display = 'block';
@@ -512,7 +520,11 @@ async function handleResetPasswordSubmit(event) {
         const res = await fetch(`${API_URL}/patients/reset-password`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token, newPassword })
+            body: JSON.stringify({
+                token,
+                email: document.getElementById('forgot-email').value.trim(),
+                newPassword
+            })
         });
         const data = await res.json();
         if (!res.ok) {
@@ -2478,9 +2490,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const params = new URLSearchParams(location.search);
     if (params.get('resetToken')) {
         const token = params.get('resetToken');
+        const email = params.get('email');
         setTimeout(() => {
             navigateToScreen('patient-login');
             openForgotPasswordModal();
+            if (email && isValidEmail(email)) document.getElementById('forgot-email').value = email;
             document.getElementById('reset-token-input').value = token;
             switchForgotTab('reset');
             showToast('Enter your new password below.', 'info');
