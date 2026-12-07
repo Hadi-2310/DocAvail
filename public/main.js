@@ -448,11 +448,15 @@ async function handleForgotPasswordSubmit(event) {
     btn.textContent = 'Sending...';
 
     try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 20000);
         const res = await fetch(`${API_URL}/patients/forgot-password`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email })
+            body: JSON.stringify({ email }),
+            signal: controller.signal
         });
+        clearTimeout(timeoutId);
         const data = await res.json();
         if (!res.ok) {
             errEl.textContent = data.error || 'Failed to request password reset';
@@ -477,7 +481,9 @@ async function handleForgotPasswordSubmit(event) {
             }, 2500);
         }
     } catch(e) {
-        errEl.textContent = 'Connection error. Is the server running?';
+        errEl.textContent = e.name === 'AbortError'
+            ? 'Email service timed out. Check the SMTP settings and Render logs.'
+            : 'Connection error. Is the server running?';
         errEl.style.display = 'block';
     } finally {
         btn.disabled = false;

@@ -31,6 +31,9 @@ Check out the live prototype here: https://docavail.onrender.com/
 3. Set up environment variables (ensure your MongoDB URI is configured).
 4. Start the server: `npm start`
 
+### Email setup
+Email verification and password reset require SMTP credentials. Copy `.env.example` to `.env` and set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and `SMTP_PASS`. For Gmail, enable 2-Step Verification and create an App Password; do not use your normal Gmail password. Without SMTP configuration, development responses show a reset link for local testing, but no email is delivered.
+
 ## 🤝 Contact
 - **Developers:**
 - Abdul Hadi Hashim
