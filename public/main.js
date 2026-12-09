@@ -65,6 +65,16 @@ function setupPasswordVisibilityToggles() {
     });
 }
 
+function clearPatientLoginInputs() {
+    const email = document.getElementById('login-email');
+    const password = document.getElementById('login-password');
+    if (email) email.value = '';
+    if (password) {
+        password.value = '';
+        password.type = 'password';
+    }
+}
+
 // REAL-TIME CLOCK HELPER
 function nowISO() { return new Date().toISOString(); }
 function todayStr(){
@@ -210,6 +220,7 @@ function navigateToScreen(screen, data = null) {
     if (!el) return;
     el.classList.add('active');
     replayMotion(el, 'screen-enter');
+    if (screen === 'patient-login' && !STATE.currentPatient) clearPatientLoginInputs();
     STATE.currentScreen = screen;
     _POLL.stopAll(); // clear all polls when navigating away
 
@@ -744,6 +755,7 @@ async function logoutPatient() {
         icon: ''
     });
     if (!ok) return;
+    clearPatientLoginInputs();
     STATE.currentPatient = null;
     STATE.patientToken = null;
     navigateToScreen('welcome');
