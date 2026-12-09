@@ -748,6 +748,16 @@ function haversineKm(lat1, lng1, lat2, lng2) {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
 
+function skeletonList(kind = 'entity', count = 4) {
+    const items = Array.from({ length: count }, () => {
+        if (kind === 'doctor') return `<div class="skeleton-card skeleton-doctor-card"><div class="skeleton skeleton-avatar"></div><div class="skeleton-copy"><div class="skeleton skeleton-line wide"></div><div class="skeleton skeleton-line medium"></div><div class="skeleton skeleton-line short"></div></div></div>`;
+        if (kind === 'dashboard-doctor') return `<div class="skeleton-card skeleton-dashboard-doctor"><div class="skeleton skeleton-avatar"></div><div class="skeleton-copy"><div class="skeleton skeleton-line wide"></div><div class="skeleton skeleton-line medium"></div></div><div class="skeleton skeleton-toggle"></div></div>`;
+        if (kind === 'booking') return `<div class="skeleton-card skeleton-booking"><div class="skeleton skeleton-line short"></div><div class="skeleton skeleton-line wide"></div><div class="skeleton skeleton-line medium"></div></div>`;
+        return `<div class="skeleton-card skeleton-entity-card"><div class="skeleton skeleton-icon"></div><div class="skeleton-copy"><div class="skeleton skeleton-line wide"></div><div class="skeleton skeleton-line medium"></div><div class="skeleton skeleton-line short"></div></div><div class="skeleton skeleton-arrow"></div></div>`;
+    }).join('');
+    return `<div class="skeleton-list skeleton-list-${kind}">${items}</div>`;
+}
+
 async function applyFilters() {
     toggleFilterPanel();
     // Get GPS if sorting by distance
@@ -767,7 +777,7 @@ async function applyFilters() {
 // HOSPITALS LIST
 async function renderHospitalsList() {
     const c = document.getElementById('hospitals-list');
-    c.innerHTML = '<div class="loading-pulse">Loading hospitals</div>';
+    c.innerHTML = skeletonList('entity', 4);
     const hospitals = await fetchHospitals();
     if (!hospitals.length) { c.innerHTML='<div class="loading-pulse">No hospitals found. Make sure backend is running.</div>'; return; }
     let sorted = [...hospitals];
@@ -811,7 +821,7 @@ async function renderHospitalsList() {
 // CLINICS LIST
 async function renderClinicsList() {
     const c = document.getElementById('clinics-list');
-    c.innerHTML = '<div class="loading-pulse">Loading clinics</div>';
+    c.innerHTML = skeletonList('entity', 4);
     const clinics = await fetchClinics();
     if (!clinics.length) { c.innerHTML='<div class="loading-pulse">No clinics found.</div>'; return; }
 
@@ -953,7 +963,7 @@ function setSpecialistEntity(btn,type) {
 // DOCTORS LIST
 async function renderDoctorsList() {
     const c = document.getElementById('doctors-list');
-    c.innerHTML='<div class="loading-pulse" style="grid-column:1/-1">Loading doctors</div>';
+    c.innerHTML = skeletonList('doctor', 6);
     const q = document.getElementById('search-input')?.value||'';
     const doctors = await searchDoctors(q,STATE.selectedSpecialization,STATE.selectedHospitalId);
     STATE.doctors = doctors;
@@ -1492,8 +1502,9 @@ function switchDashTab(tab) {
     else if(tab==='bookings') renderDashBookings();
 }
 async function renderDashDoctors() {
-    const docs=await fetchDoctorsByHospital(STATE.currentHospitalId);
     const c=document.getElementById('dashboard-doctors-list');
+    c.innerHTML=skeletonList('dashboard-doctor', 4);
+    const docs=await fetchDoctorsByHospital(STATE.currentHospitalId);
     if(!docs.length){c.innerHTML='<div class="loading-pulse">No doctors yet. Add one!</div>';return;}
     c.innerHTML=docs.map(d=>`
       <div class="dashboard-doctor-card">
@@ -1523,6 +1534,8 @@ async function toggleDoctorDB(id) {
 // SLOT MANAGEMENT (with edit)
 async function renderDashSlots() {
     const hId=STATE.currentHospitalId;
+    const listEl=document.getElementById('slots-list');
+    listEl.innerHTML=skeletonList('booking', 4);
     const docs=await fetchDoctorsByHospital(hId);
     const sel=document.getElementById('slot-doctor-select');
     sel.innerHTML=docs.map(d=>`<option value="${d.doctorId}">${d.name} ${d.specialization}</option>`).join('');
@@ -1531,7 +1544,6 @@ async function renderDashSlots() {
     document.getElementById('slot-date-input').value=today;
     const slots=await fetchSlotsForHospital(hId);
     STATE.dashSlots=slots;
-    const listEl=document.getElementById('slots-list');
     if(!slots.length){listEl.innerHTML='<p style="color:#94a3b8;text-align:center;padding:20px;">No slots created yet.</p>';return;}
     const grouped={};
     slots.forEach(s=>{
@@ -1615,8 +1627,9 @@ function getBookingDisplayStatus(b) {
 }
 async function renderDashBookings() {
     const hId=STATE.currentHospitalId;
-    const bookings=await fetchBookingsForHospital(hId);
     const listEl=document.getElementById('bookings-list');
+    listEl.innerHTML=skeletonList('booking', 4);
+    const bookings=await fetchBookingsForHospital(hId);
     const active=bookings.filter(b=>b.status!=='cancelled');
     document.getElementById('total-bookings-stat').textContent=active.length;
     if(!bookings.length){listEl.innerHTML='<p style="color:#94a3b8;text-align:center;padding:20px;">No bookings yet.</p>';return;}
