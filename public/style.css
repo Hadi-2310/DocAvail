@@ -64,12 +64,13 @@ html, body {
   background: var(--gray-50); color: var(--gray-900);
   overflow-x: hidden; -webkit-font-smoothing: antialiased;
 }
+html { scrollbar-gutter: stable; }
 
 /* ===== SCREENS ===== */
 .screen { display: none; min-height: 100vh; }
-.screen.active { display: flex; flex-direction: column; animation: screenEnter .28s ease both; }
-.screen.screen-enter { animation: screenEnter .28s cubic-bezier(.22,.8,.24,1) both; }
-@keyframes screenEnter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.screen.active { display: flex; flex-direction: column; animation: screenEnter .24s ease both; }
+.screen.screen-enter { animation: screenEnter .24s ease both; }
+@keyframes screenEnter { from { opacity: 0; } to { opacity: 1; } }
 
 /* ===== SPLASH ===== */
 #splash-screen {
