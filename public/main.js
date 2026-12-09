@@ -695,7 +695,41 @@ async function handleClinicLogin(e) {
         else showToast(msg, 'error');
     }
 }
-function logoutPatient() { STATE.currentPatient = null; STATE.patientToken = null; navigateToScreen('welcome'); }
+async function logoutPatient() {
+    const ok = await showConfirmDialog({
+        title: 'Log out?',
+        message: 'Are you sure you want to log out of DocAvail?',
+        okLabel: 'Log out',
+        okColor: '#2563eb',
+        icon: ''
+    });
+    if (!ok) return;
+    STATE.currentPatient = null;
+    STATE.patientToken = null;
+    navigateToScreen('welcome');
+}
+
+async function deletePatientProfile() {
+    const ok = await showConfirmDialog({
+        title: 'Delete profile?',
+        message: 'Your personal details will be removed and your booking history will be anonymized. This cannot be undone.',
+        okLabel: 'Delete profile',
+        okColor: '#dc2626',
+        icon: ''
+    });
+    if (!ok) return;
+
+    try {
+        await apiFetch('/patients/me', { method: 'DELETE' });
+        closeEditProfileModal();
+        STATE.currentPatient = null;
+        STATE.patientToken = null;
+        showToast('Profile deleted successfully', 'success');
+        setTimeout(() => navigateToScreen('welcome'), 500);
+    } catch (error) {
+        showToast(error.message || 'Unable to delete profile', 'error');
+    }
+}
 async function refreshHospitalDashboard() {
     showToast('Refreshing...', '');
     await Promise.all([refreshDashStats(), (STATE.currentDashTab === 'doctors' ? renderDashDoctors() : STATE.currentDashTab === 'slots' ? renderDashSlots() : renderDashBookings())]);

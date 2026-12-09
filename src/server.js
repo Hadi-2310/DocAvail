@@ -592,6 +592,39 @@ app.post('/api/patients/update-profile', requirePatientAuth, async (req, res) =>
     }
 });
 
+app.delete('/api/patients/me', requirePatientAuth, async (req, res) => {
+    try {
+        const patient = await Patient.findById(req.auth.patientId);
+        if (!patient) return res.status(404).json({ error: 'Patient account not found' });
+
+        const anonymizedEmail = `deleted-${patient._id.toString()}@docavail.invalid`;
+        patient.name = 'Deleted Patient';
+        patient.email = anonymizedEmail;
+        patient.password = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+        patient.phone = '';
+        patient.age = null;
+        patient.address = '';
+        patient.googleId = null;
+        patient.emailVerified = false;
+        patient.emailVerificationTokenHash = null;
+        patient.emailVerificationExpiresAt = null;
+        patient.emailVerificationSentAt = null;
+        patient.emailVerifiedAt = null;
+        patient.resetPasswordTokenHash = null;
+        patient.resetPasswordExpiresAt = null;
+        await patient.save();
+
+        await Booking.updateMany(
+            { patientId: patient._id },
+            { $set: { patientName: 'Deleted Patient', patientAge: null, patientContact: '' } }
+        );
+
+        res.json({ success: true, message: 'Profile deleted and booking history anonymized.' });
+    } catch (error) {
+        res.status(500).json({ error: 'Unable to delete profile' });
+    }
+});
+
 app.get('/api/patients/verify-email', async (req, res) => {
     try {
         const token = typeof req.query.token === 'string' ? req.query.token.trim() : '';
