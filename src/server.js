@@ -642,6 +642,7 @@ app.post('/api/patients/forgot-password', loginLimiter, async (req, res) => {
         }
         return res.json(generic);
     } catch (error) {
+        console.error('[DocAvail] Password reset email failed:', error.code || error.message);
         return res.status(500).json({ error: 'Unable to start password reset' });
     }
 });
