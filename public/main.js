@@ -39,6 +39,32 @@ function replayMotion(element, className = 'content-enter') {
     element.classList.add(className);
 }
 
+function setupPasswordVisibilityToggles() {
+    const eye = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+    const eyeOff = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 18 18"></path><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"></path><path d="M9.9 4.2A10.8 10.8 0 0 1 12 4c6.5 0 10 8 10 8a18.6 18.6 0 0 1-3 4.1M6.6 6.6C3.6 8.8 2 12 2 12s3.5 8 10 8c1.2 0 2.3-.2 3.3-.6"></path></svg>';
+    document.querySelectorAll('input[type="password"]').forEach(input => {
+        if (input.parentElement?.classList.contains('password-input-wrap')) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'password-input-wrap';
+        input.parentNode.insertBefore(wrap, input);
+        wrap.appendChild(input);
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'password-toggle';
+        toggle.setAttribute('aria-label', 'Show password');
+        toggle.setAttribute('aria-pressed', 'false');
+        toggle.innerHTML = eye;
+        toggle.addEventListener('click', () => {
+            const visible = input.type === 'text';
+            input.type = visible ? 'password' : 'text';
+            toggle.setAttribute('aria-label', visible ? 'Show password' : 'Hide password');
+            toggle.setAttribute('aria-pressed', String(!visible));
+            toggle.innerHTML = visible ? eye : eyeOff;
+        });
+        wrap.appendChild(toggle);
+    });
+}
+
 // REAL-TIME CLOCK HELPER
 function nowISO() { return new Date().toISOString(); }
 function todayStr(){
@@ -582,13 +608,19 @@ async function handlePatientLogin(event) {
             method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email,password})
         });
         const data = await res.json();
-        if (!res.ok) { errEl.textContent = 'Contact admin docavail4@gmail.com'; errEl.style.display='block'; return; }
+        if (!res.ok) {
+            errEl.textContent = res.status === 401
+                ? 'Incorrect email or password. Click "Forgot password?" to reset it.'
+                : (data.error || 'Unable to log in. Please try again.');
+            errEl.style.display='block';
+            return;
+        }
         STATE.dashboardToken = null;
         STATE.currentPatient = data.patient;
         STATE.patientToken = data.token || null;
         navigateToScreen('hospital-list-screen');
     } catch(e) {
-        errEl.textContent = 'Contact admin docavail4@gmail.com';
+        errEl.textContent = 'Unable to connect to DocAvail. Please try again.';
         errEl.style.display = 'block';
     }
 }
@@ -2546,6 +2578,7 @@ function closeBookingConfirm() {
 
 // INIT
 document.addEventListener('DOMContentLoaded', () => {
+    setupPasswordVisibilityToggles();
     // Inject spin animation for loading spinner
     const style = document.createElement('style');
     style.textContent = '@keyframes spin { to { transform: rotate(360deg); } }';

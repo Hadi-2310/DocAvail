@@ -64,7 +64,11 @@ html, body {
   background: var(--gray-50); color: var(--gray-900);
   overflow-x: hidden; -webkit-font-smoothing: antialiased;
 }
-html { scrollbar-gutter: stable; }
+html { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+html::-webkit-scrollbar { width: 6px; height: 6px; }
+html::-webkit-scrollbar-track { background: transparent; }
+html::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+html::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
 /* ===== SCREENS ===== */
 .screen { display: none; min-height: 100vh; }
@@ -815,6 +819,11 @@ input:checked + .slider:before { transform: translateX(20px); }
 button, a, input, select, textarea { transition-timing-function: cubic-bezier(.22,.8,.24,1); }
 button:not(:disabled):active { transform: translateY(1px) scale(.985); }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid rgba(14,165,233,.28); outline-offset: 2px; }
+.password-input-wrap { position: relative; width: 100%; }
+.password-input-wrap input { width: 100%; padding-right: 44px !important; }
+.password-toggle { position: absolute; top: 50%; right: 10px; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #64748b; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.password-toggle:hover { background: #f1f5f9; color: #0f172a; }
+.password-toggle:active { transform: translateY(-50%) scale(.96); }
 .content-enter { animation: contentEnter .24s cubic-bezier(.22,.8,.24,1) both; }
 @keyframes contentEnter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 .modal-card { will-change: transform, opacity; }
