@@ -32,6 +32,13 @@ function confirmDialogResolve(result) {
     if (_confirmResolve) { _confirmResolve(result); _confirmResolve = null; }
 }
 
+function replayMotion(element, className = 'content-enter') {
+    if (!element) return;
+    element.classList.remove(className);
+    void element.offsetWidth;
+    element.classList.add(className);
+}
+
 // REAL-TIME CLOCK HELPER
 function nowISO() { return new Date().toISOString(); }
 function todayStr(){
@@ -176,6 +183,7 @@ function navigateToScreen(screen, data = null) {
     const el = document.getElementById(map[screen] || screen);
     if (!el) return;
     el.classList.add('active');
+    replayMotion(el, 'screen-enter');
     STATE.currentScreen = screen;
     _POLL.stopAll(); // clear all polls when navigating away
 
@@ -753,6 +761,7 @@ function switchFilterTab(tab) {
         document.getElementById('ftab-'+t).classList.toggle('active', t===tab);
         document.getElementById('ftab-'+t+'-content').style.display = t===tab ? 'block' : 'none';
     });
+    replayMotion(document.getElementById('ftab-' + tab + '-content'));
     if (tab === 'doctors') {
         const inp = document.getElementById('specialist-input');
         if (inp) { inp.focus(); if (!inp.value) searchSpecialists(); }
@@ -1531,6 +1540,7 @@ function switchDashTab(tab) {
     document.getElementById('dash-doctors-panel').style.display = tab==='doctors' ?'block':'none';
     document.getElementById('dash-slots-panel').style.display = tab==='slots' ?'block':'none';
     document.getElementById('dash-bookings-panel').style.display = tab==='bookings' ?'block':'none';
+    replayMotion(document.getElementById('dash-' + tab + '-panel'));
     if(tab==='doctors') renderDashDoctors();
     else if(tab==='slots') renderDashSlots();
     else if(tab==='bookings') renderDashBookings();
