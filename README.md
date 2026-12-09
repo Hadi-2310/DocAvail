@@ -32,7 +32,7 @@ Check out the live prototype here: https://docavail.onrender.com/
 4. Start the server: `npm start`
 
 ### Email setup
-Email verification and password reset require SMTP credentials. Copy `.env.example` to `.env` and set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and `SMTP_PASS`. For Gmail, enable 2-Step Verification and create an App Password; do not use your normal Gmail password. Without SMTP configuration, development responses show a reset link for local testing, but no email is delivered.
+Email verification and password reset use Brevo's HTTPS API on Render Free. Create a Brevo API key, verify the sender address, and set `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and `BREVO_SENDER_NAME` in the deployment environment. SMTP variables remain available as a local fallback, but Render Free blocks outbound SMTP ports 25, 465, and 587. Without email configuration, development responses show a reset link for local testing, but no email is delivered.
 
 ## 🤝 Contact
 - **Developers:**

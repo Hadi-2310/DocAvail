@@ -142,17 +142,22 @@ function isValidEmail(value) {
 }
 
 const EMAIL_FROM = process.env.EMAIL_FROM || process.env.SMTP_USER || 'DocAvail <no-reply@docavail.local>';
+const BREVO_API_KEY = process.env.BREVO_API_KEY || '';
 const SMTP_HOST = process.env.SMTP_HOST || '';
 const SMTP_PORT = parseInt(process.env.SMTP_PORT || '587', 10);
 const SMTP_SECURE = String(process.env.SMTP_SECURE || '').toLowerCase() === 'true';
 const SMTP_USER = process.env.SMTP_USER || '';
 const SMTP_PASS = process.env.SMTP_PASS || '';
+const BREVO_SENDER_EMAIL = process.env.BREVO_SENDER_EMAIL || (EMAIL_FROM.match(/<([^>]+)>/) || [])[1] || SMTP_USER || 'no-reply@docavail.local';
+const BREVO_SENDER_NAME = process.env.BREVO_SENDER_NAME || 'DocAvail';
 const APP_BASE_URL = process.env.APP_BASE_URL || `http://localhost:${PORT}`;
 
 let mailTransporter = null;
 
 async function initMailer() {
-    if (SMTP_HOST && SMTP_USER && SMTP_PASS) {
+    if (BREVO_API_KEY) {
+        console.info('[DocAvail] ✅  Brevo email API configured.');
+    } else if (SMTP_HOST && SMTP_USER && SMTP_PASS) {
         mailTransporter = nodemailer.createTransport({
             host: SMTP_HOST,
             port: SMTP_PORT,
@@ -180,9 +185,40 @@ function hashVerificationToken(token) {
     return crypto.createHash('sha256').update(token).digest('hex');
 }
 
+async function sendTransactionalEmail({ to, subject, text, html }) {
+    if (BREVO_API_KEY) {
+        const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST',
+            headers: {
+                accept: 'application/json',
+                'api-key': BREVO_API_KEY,
+                'content-type': 'application/json'
+            },
+            body: JSON.stringify({
+                sender: { email: BREVO_SENDER_EMAIL, name: BREVO_SENDER_NAME },
+                to: [{ email: to }],
+                subject,
+                textContent: text,
+                htmlContent: html
+            })
+        });
+        if (!response.ok) {
+            const details = await response.text();
+            throw new Error(`Brevo API ${response.status}: ${details.slice(0, 240)}`);
+        }
+        return { sent: true };
+    }
+
+    if (mailTransporter) {
+        await mailTransporter.sendMail({ from: EMAIL_FROM, to, subject, text, html });
+        return { sent: true };
+    }
+
+    return { sent: false };
+}
+
 async function sendVerificationEmail(patient, token, req) {
     const verificationUrl = `${APP_BASE_URL}/verify-email?token=${encodeURIComponent(token)}&email=${encodeURIComponent(patient.email)}`;
-    const from = EMAIL_FROM;
     const to = patient.email;
     const subject = 'Verify your DocAvail email';
     const text = [
@@ -194,19 +230,18 @@ async function sendVerificationEmail(patient, token, req) {
         'If you did not create this account, you can ignore this message.'
     ].join('\n');
 
-    if (mailTransporter) {
-        try {
-            await mailTransporter.sendMail({
-                from,
-                to,
-                subject,
-                text,
-                html: `<p>Hi ${escapeHtml(patient.name)}</p><p>Please verify your email address to activate your DocAvail account:</p><p><a href="${verificationUrl}">${verificationUrl}</a></p><p>If you did not create this account, you can ignore this message.</p>`
-            });
+    try {
+        const result = await sendTransactionalEmail({
+            to,
+            subject,
+            text,
+            html: `<p>Hi ${escapeHtml(patient.name)}</p><p>Please verify your email address to activate your DocAvail account:</p><p><a href="${verificationUrl}">${verificationUrl}</a></p><p>If you did not create this account, you can ignore this message.</p>`
+        });
+        if (result.sent) {
             return { sent: true, verificationUrl };
-        } catch (err) {
-            console.error('[DocAvail] Error sending verification email:', err);
         }
+    } catch (err) {
+        console.error('[DocAvail] Error sending verification email:', err.message);
     }
 
     console.log(`[DocAvail] Verification link for ${patient.email}: ${verificationUrl}`);
@@ -215,7 +250,6 @@ async function sendVerificationEmail(patient, token, req) {
 
 async function sendPasswordResetEmail(patient, token, req) {
     const resetUrl = `${APP_BASE_URL}/?resetToken=${encodeURIComponent(token)}&email=${encodeURIComponent(patient.email)}`;
-    const from = EMAIL_FROM;
     const to = patient.email;
     const subject = 'Reset your DocAvail Password';
     const text = [
@@ -231,14 +265,13 @@ async function sendPasswordResetEmail(patient, token, req) {
         'If you did not request this, please ignore this message.'
     ].join('\n');
 
-    if (mailTransporter) {
-        await mailTransporter.sendMail({
-            from,
-            to,
-            subject,
-            text,
-            html: `<p>Hi ${escapeHtml(patient.name)},</p><p>You requested a password reset for your DocAvail account. Click the link below to reset your password:</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>Or enter this reset token: <strong>${escapeHtml(token)}</strong></p><p>This link and token expire in 1 hour.</p><p>If you did not request this, please ignore this message.</p>`
-        });
+    const result = await sendTransactionalEmail({
+        to,
+        subject,
+        text,
+        html: `<p>Hi ${escapeHtml(patient.name)},</p><p>You requested a password reset for your DocAvail account. Click the link below to reset your password:</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>Or enter this reset token: <strong>${escapeHtml(token)}</strong></p><p>This link and token expire in 1 hour.</p><p>If you did not request this, please ignore this message.</p>`
+    });
+    if (result.sent) {
         return { sent: true, resetUrl };
     }
 
